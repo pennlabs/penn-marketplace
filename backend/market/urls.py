@@ -13,6 +13,7 @@ from market.views import (
     OffersMade,
     OffersReceived,
     OfferStatusUpdate,
+    Questions,
     Tags,
     UserFavorites,
     delete_notification,
@@ -97,6 +98,25 @@ additional_urls = [
         "offers/<int:offer_id>/details/",
         OfferDetailsUpdate.as_view(),
         name="offer-details",
+    ),
+    # Questions
+    # get: questions visible to the user; post: ask a question
+    path(
+        "listings/<int:listing_id>/questions/",
+        Questions.as_view({"get": "list", "post": "create"}),
+        name="listing-questions",
+    ),
+    # patch: seller answers a question and/or makes it public
+    path(
+        "questions/<int:pk>/",
+        Questions.as_view({"patch": "partial_update"}),
+        name="question-detail",
+    ),
+    # post: mark a question as helpful; delete: unmark it
+    path(
+        "questions/<int:pk>/helpful/",
+        Questions.as_view({"post": "helpful", "delete": "helpful"}),
+        name="question-helpful",
     ),
     # Image Creation
     path("listings/<listing_id>/images/", CreateImages.as_view()),

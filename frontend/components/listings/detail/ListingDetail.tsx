@@ -14,7 +14,9 @@ import { ListingMetadata } from "@/components/listings/detail/ListingMetadata";
 import { BackButton } from "@/components/listings/detail/BackButton";
 import { ShareButton } from "@/components/listings/detail/ShareButton";
 import { SubletMap } from "@/components/listings/detail/SubletMap";
+import { ListingQuestions } from "@/components/listings/detail/ListingQuestions";
 import { OffersPanel } from "@/components/listings/offer/OffersPanel";
+import { SellerTabs } from "@/components/listings/detail/SellerTabs";
 
 interface Props {
   listingId: number;
@@ -89,6 +91,26 @@ export const ListingDetail = ({
     />
   );
   const descriptionSection = <ListingDescription description={listing.description} />;
+  const offersPanel = (
+    <OffersPanel
+      key={listing.id}
+      isOwner={isOwner}
+      offersReceived={offersReceived}
+      myOfferGiven={myOfferGiven}
+      listingId={listing.id}
+    />
+  );
+  const questionsSection = (
+    <ListingQuestions
+      listingId={listing.id}
+      listingTitle={listing.title}
+      ownerLabel={listingOwnerLabel}
+      sellerName={
+        `${listing.seller.first_name} ${listing.seller.last_name}`.trim() || listing.seller.username
+      }
+      isOwner={isOwner}
+    />
+  );
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
@@ -131,14 +153,6 @@ export const ListingDetail = ({
         </div>
       </div>
 
-      <OffersPanel
-        key={listing.id}
-        isOwner={isOwner}
-        offersReceived={offersReceived}
-        myOfferGiven={myOfferGiven}
-        listingId={listing.id}
-      />
-
       <hr className="border-gray-200" />
 
       <div className="grid grid-cols-1 gap-10 md:grid-cols-2 md:gap-12">
@@ -166,6 +180,21 @@ export const ListingDetail = ({
           </>
         )}
       </div>
+
+      {isOwner ? (
+        <SellerTabs
+          listingId={listing.id}
+          offersCount={offersReceived?.count ?? 0}
+          offers={offersPanel}
+          questions={questionsSection}
+        />
+      ) : (
+        <>
+          {offersPanel}
+          <hr className="border-gray-200" />
+          {questionsSection}
+        </>
+      )}
     </div>
   );
 };

@@ -174,6 +174,18 @@ export type Offer = {
   created_at: string;
 };
 
+export type Question = {
+  id: number;
+  user: Pick<User, "id" | "first_name" | "last_name">;
+  question: string;
+  answer: string;
+  is_public: boolean;
+  created_at: string;
+  answered_at: string | null;
+  helpful_count: number;
+  is_helpful: boolean;
+};
+
 // ------------------------------------------------------------
 // api responses
 // ------------------------------------------------------------

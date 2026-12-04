@@ -14,6 +14,7 @@ import {
   Offer,
   ListingImage,
   PaginatedResponse,
+  Question,
   Sublet,
   UpdateListingPayload,
   User,
@@ -201,6 +202,36 @@ export async function getListingOrNotFound(id: string) {
     if (error instanceof APIError && error.status === 404) notFound();
     throw error;
   }
+}
+
+// ------------------------------------------------------------
+// questions
+// ------------------------------------------------------------
+export async function getQuestions(listingId: number) {
+  return await serverFetch<Question[]>(`/market/listings/${listingId}/questions/`);
+}
+
+export async function askQuestion(listingId: number, question: string) {
+  return await serverFetch<Question>(`/market/listings/${listingId}/questions/`, {
+    method: "POST",
+    body: JSON.stringify({ question }),
+  });
+}
+
+export async function updateQuestion(
+  questionId: number,
+  payload: Partial<Pick<Question, "answer" | "is_public">>
+) {
+  return await serverFetch<Question>(`/market/questions/${questionId}/`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function setQuestionHelpful(questionId: number, helpful: boolean) {
+  return await serverFetch<Question>(`/market/questions/${questionId}/helpful/`, {
+    method: helpful ? "POST" : "DELETE",
+  });
 }
 
 // ------------------------------------------------------------

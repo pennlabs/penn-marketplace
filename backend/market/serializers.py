@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as ModelValidationError
+from django.utils import timezone
 from PIL import Image
 from profanity_check import predict
 from rest_framework.serializers import (
@@ -22,6 +23,7 @@ from market.models import (
     ListingImage,
     Notification,
     Offer,
+    Question,
     Sublet,
     Tag,
 )
@@ -128,6 +130,67 @@ class OfferDetailsSerializer(ModelSerializer):
             )
         instance.refresh_from_db()
         return instance
+
+
+class QuestionUserSerializer(ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["id", "first_name", "last_name"]
+        read_only_fields = fields
+
+
+class QuestionSerializer(ModelSerializer):
+    user = QuestionUserSerializer(read_only=True)
+    helpful_count = SerializerMethodField()
+    is_helpful = SerializerMethodField()
+
+    class Meta:
+        model = Question
+        fields = [
+            "id",
+            "user",
+            "question",
+            "answer",
+            "is_public",
+            "created_at",
+            "answered_at",
+            "helpful_count",
+            "is_helpful",
+        ]
+        read_only_fields = [
+            "id",
+            "user",
+            "answer",
+            "is_public",
+            "created_at",
+            "answered_at",
+        ]
+
+    # the list view annotates these; single-object responses fall back to a query
+    def get_helpful_count(self, obj):
+        if hasattr(obj, "helpful_count"):
+            return obj.helpful_count
+        return obj.helpful_by.count()
+
+    def get_is_helpful(self, obj):
+        if hasattr(obj, "is_helpful"):
+            return obj.is_helpful
+        return obj.helpful_by.filter(pk=self.context["request"].user.pk).exists()
+
+
+class QuestionAnswerSerializer(ModelSerializer):
+    class Meta:
+        model = Question
+        fields = ["answer", "is_public"]
+
+    def update(self, instance, validated_data):
+        answer = validated_data.get("answer", instance.answer)
+        if answer != instance.answer:
+            validated_data["answered_at"] = timezone.now() if answer else None
+        return super().update(instance, validated_data)
+
+    def to_representation(self, instance):
+        return QuestionSerializer(instance, context=self.context).data
 
 
 class NotificationSerializer(ModelSerializer):

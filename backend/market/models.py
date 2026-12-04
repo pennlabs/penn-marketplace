@@ -144,6 +144,29 @@ class Listing(models.Model):
         return f"{self.title} by {self.seller}"
 
 
+class Question(models.Model):
+    listing = models.ForeignKey(
+        Listing, on_delete=models.CASCADE, related_name="questions"
+    )
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="questions_asked"
+    )
+    question = models.TextField(max_length=500)
+    answer = models.TextField(max_length=1000, blank=True)
+    is_public = models.BooleanField(default=False)
+    helpful_by = models.ManyToManyField(
+        User, related_name="questions_found_helpful", blank=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    answered_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"Question on {self.listing} by {self.user}"
+
+
 class ListingImage(models.Model):
     # keep in sync with MAX_LISTING_IMAGES in frontend/lib/constants.ts
     MAX_PER_LISTING = 8

@@ -10,4 +10,5 @@ export const queryKeys = {
   listing: (id: number | string) => ["listing", String(id)],
   offersReceived: (listingId: number) => ["offersReceived", listingId],
   offersReceivedPage: (listingId: number, page: number) => ["offersReceived", listingId, page],
+  questions: (listingId: number) => ["questions", listingId],
 };

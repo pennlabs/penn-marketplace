@@ -4,7 +4,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.utils import timezone
 from rest_framework import exceptions, mixins, status, viewsets
 from rest_framework.decorators import api_view, permission_classes
@@ -21,7 +21,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from market.mixins import DefaultOrderMixin
-from market.models import Listing, ListingImage, Notification, Offer, Tag
+from market.models import Listing, ListingImage, Notification, Offer, Question, Tag
 from market.notifications import notify
 from market.pagination import PageSizeOffsetPagination
 from market.permissions import (
@@ -41,6 +41,8 @@ from market.serializers import (
     OfferDetailsSerializer,
     OfferSerializer,
     OfferStatusSerializer,
+    QuestionAnswerSerializer,
+    QuestionSerializer,
     TagSerializer,
     UserSerializer,
 )
@@ -520,6 +522,80 @@ class MyOfferForListing(RetrieveAPIView):
         if offer is None:
             raise exceptions.NotFound("No offer for this listing")
         return offer
+
+
+class Questions(
+    mixins.ListModelMixin,
+    mixins.CreateModelMixin,
+    mixins.UpdateModelMixin,
+    viewsets.GenericViewSet,
+):
+    """
+    list: questions on a listing. The seller sees all of them;
+    everyone else sees the public ones plus the ones they asked.
+    create: ask a question on someone else's listing.
+    partial_update: the seller answers and/or sets is_public.
+    helpful: post/delete marks/unmarks a visible question as helpful.
+    """
+
+    def get_permissions(self):
+        if self.action == "partial_update":
+            return [(ListingOwnerOffersPermission | IsSuperUser)()]
+        return [IsAuthenticated()]
+
+    def get_serializer_class(self):
+        if self.action == "partial_update":
+            return QuestionAnswerSerializer
+        return QuestionSerializer
+
+    def get_queryset(self):
+        user = self.request.user
+        # explicit order_by: Meta.ordering is ignored on the GROUP BY from Count
+        queryset = (
+            Question.objects.select_related("user", "listing")
+            .annotate(
+                helpful_count=Count("helpful_by", distinct=True),
+                is_helpful=Exists(
+                    Question.helpful_by.through.objects.filter(
+                        question=OuterRef("pk"), user=user
+                    )
+                ),
+            )
+            .order_by("-created_at", "-id")
+        )
+        if self.action == "partial_update":
+            return queryset
+        if self.action == "helpful":
+            if user.is_superuser:
+                return queryset
+            return queryset.filter(
+                Q(is_public=True) | Q(user=user) | Q(listing__seller=user)
+            )
+        listing = get_object_or_404(Listing, pk=self.kwargs["listing_id"])
+        queryset = queryset.filter(listing=listing)
+        if listing.seller_id != user.id and not user.is_superuser:
+            queryset = queryset.filter(Q(is_public=True) | Q(user=user))
+        return queryset
+
+    def perform_create(self, serializer):
+        listing = get_object_or_404(Listing, pk=self.kwargs["listing_id"])
+        if listing.seller_id == self.request.user.id:
+            raise exceptions.ValidationError(
+                "You cannot ask a question on your own listing"
+            )
+        serializer.save(listing=listing, user=self.request.user)
+
+    def helpful(self, request, *args, **kwargs):
+        question = self.get_object()
+        if question.listing.seller_id == request.user.id:
+            raise exceptions.PermissionDenied(
+                "You cannot mark questions on your own listing as helpful"
+            )
+        if request.method == "POST":
+            question.helpful_by.add(request.user)
+        else:
+            question.helpful_by.remove(request.user)
+        return Response(self.get_serializer(self.get_object()).data)
 
 
 @api_view(["POST"])

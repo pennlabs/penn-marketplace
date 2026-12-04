@@ -5,6 +5,7 @@ import {
   getListingOrNotFound,
   getMyOfferForListing,
   getOffersReceivedForListing,
+  getQuestions,
 } from "@/lib/actions";
 import { queryKeys } from "@/lib/queryKeys";
 
@@ -14,6 +15,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   // only the one for the viewer's role is awaited (the other's error is expected and ignored)
   const offersReceivedRequest = getOffersReceivedForListing(Number(id));
   const myOfferRequest = getMyOfferForListing(Number(id));
+  const questionsRequest = getQuestions(Number(id)).catch(() => null);
   offersReceivedRequest.catch(() => {});
   myOfferRequest.catch(() => {});
 
@@ -26,6 +28,9 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   // We use setQueryData instead of prefetchQuery to preserve the notFound() throw above.
   const queryClient = new QueryClient();
   queryClient.setQueryData(queryKeys.listing(item.id), item);
+  // if prefetching questions fails, the client fetches them instead
+  const questions = await questionsRequest;
+  if (questions) queryClient.setQueryData(queryKeys.questions(item.id), questions);
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
